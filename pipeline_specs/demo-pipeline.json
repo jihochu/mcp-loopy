@@ -1,0 +1,38 @@
+{
+    "pipeline_id": "demo-pipeline",
+    "name": "Demo Data Processing Pipeline",
+    "description": "A sample pipeline to demonstrate the runner.",
+    "version": "1.0.0",
+    "parameters": [
+        {
+            "name": "input_path",
+            "type": "string",
+            "required": true,
+            "description": "Path to the input data",
+            "example": "s3://bucket/data.csv"
+        },
+        {
+            "name": "batch_size",
+            "type": "int",
+            "required": false,
+            "default": 100,
+            "description": "Processing batch size",
+            "constraints": {
+                "min": 1,
+                "max": 1000
+            }
+        },
+        {
+            "name": "mode",
+            "type": "enum",
+            "required": true,
+            "description": "Operation mode",
+            "constraints": {
+                "enum_values": [
+                    "fast",
+                    "accurate"
+                ]
+            }
+        }
+    ]
+}
