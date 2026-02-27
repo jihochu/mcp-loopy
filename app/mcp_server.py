@@ -3,9 +3,7 @@ import json
 from uuid import UUID
 from typing import Dict, Any
 
-from pydantic import BaseModel, create_model, Field
-from mcp.server.fastmcp import FastMCP, Context
-from mcp.types import TextContent
+from mcp.server.fastmcp import FastMCP
 
 from .services import pipeline_registry, run_manager, artifact_service
 
