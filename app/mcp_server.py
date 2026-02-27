@@ -7,12 +7,13 @@ from mcp.server.fastmcp import FastMCP
 
 from .services import pipeline_registry, run_manager, artifact_service
 
-mcp = FastMCP("mcp-loopy-runner")
+mcp = FastMCP("mcp-loopy")
 mcp.settings.streamable_http_path = "/mcp"
 
 # ==========================================
 # Tools
 # ==========================================
+
 
 @mcp.tool(name="runs.create")
 async def runs_create(pipeline_id: str, params: Dict[str, Any]) -> str:
@@ -25,6 +26,7 @@ async def runs_create(pipeline_id: str, params: Dict[str, Any]) -> str:
         return f"Successfully created run {run.run_id} for pipeline {pipeline_id}."
     except Exception as e:
         return f"Error creating run: {e}"
+
 
 @mcp.tool(name="runs.get")
 async def runs_get(run_id: str) -> str:
@@ -41,6 +43,7 @@ async def runs_get(run_id: str) -> str:
         return "Invalid Run ID format."
     except Exception as e:
         return f"Error retrieving run: {e}"
+
 
 @mcp.tool(name="runs.artifacts")
 async def runs_artifacts(run_id: str) -> str:
@@ -63,11 +66,13 @@ async def runs_artifacts(run_id: str) -> str:
 # Resources
 # ==========================================
 
+
 @mcp.resource("pipeline://list")
 def list_pipelines() -> str:
     """List all available pipelines."""
     pipelines = pipeline_registry.list_pipelines()
     return json.dumps([p.model_dump() for p in pipelines], indent=2)
+
 
 @mcp.resource("run://{run_id}/result")
 def get_run_result(run_id: str) -> str:
@@ -81,13 +86,14 @@ def get_run_result(run_id: str) -> str:
             return f"Error: Run {run_id} not found."
         if run.status != "SUCCEEDED":
             return f"Run {run_id} is currently {run.status}. Result not available yet."
-        
+
         if not run.result:
             return "Run succeeded but no result data found."
-            
+
         return run.result.model_dump_json(indent=2)
     except ValueError:
         return "Invalid Run ID format."
+
 
 @mcp.resource("artifact://download/{run_id}")
 def download_artifact(run_id: str) -> str:
@@ -99,7 +105,7 @@ def download_artifact(run_id: str) -> str:
         artifacts = artifact_service.list_artifacts(uid)
         if not artifacts:
             return f"No artifacts available to download for run {run_id}."
-        
+
         download_info = [
             f"Artifact: {a.name}\nType: {a.type}\nSize: {a.size_bytes} bytes\nURL: {a.download_url}"
             for a in artifacts
@@ -108,9 +114,11 @@ def download_artifact(run_id: str) -> str:
     except ValueError:
         return "Invalid Run ID format."
 
+
 # ==========================================
 # Prompts
 # ==========================================
+
 
 @mcp.prompt(name="analyze_pipeline_result")
 def analyze_pipeline_result(run_id: str) -> str:
@@ -124,6 +132,7 @@ def analyze_pipeline_result(run_id: str) -> str:
 
 To do this, use the 'runs.get' and 'runs.artifacts' tools or fetch the 'run://{run_id}/result' resource.
 """
+
 
 @mcp.prompt(name="summarize_training_metrics")
 def summarize_training_metrics(run_id: str) -> str:

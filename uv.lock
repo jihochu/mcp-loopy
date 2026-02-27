@@ -306,7 +306,7 @@ wheels = [
 ]
 
 [[package]]
-name = "mcp-loopy-runner"
+name = "mcp-loopy"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

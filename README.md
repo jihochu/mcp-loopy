@@ -1,4 +1,4 @@
-# MCP Loopy Runner
+# MCP Loopy
 
 HTTP-based MCP Tool for asynchronous pipeline execution. This project implements the initial v0.1.0 specification for managing and running pipelines.
 
@@ -21,7 +21,7 @@ This service is built with:
 ## Project Structure
 
 ```
-mcp-loopy-runner/
+mcp-loopy/
 ├── app/
 │   ├── api/
 │   │   └── v1/
@@ -67,12 +67,12 @@ uv run uvicorn app.main:app --reload --port 8000
 
 If installed as a package, you can run the server directly via the console script:
 ```bash
-mcp-loopy-runner
+mcp-loopy
 ```
 
 You can override bind settings for the console script:
 ```bash
-LOOPY_HOST=0.0.0.0 LOOPY_PORT=8010 mcp-loopy-runner
+LOOPY_HOST=0.0.0.0 LOOPY_PORT=8010 mcp-loopy
 ```
 - **REST API Docs (Swagger UI)**: `http://127.0.0.1:8000/docs`
 - **MCP Streamable HTTP Endpoint**: `http://127.0.0.1:8000/mcp`

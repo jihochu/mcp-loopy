@@ -3,7 +3,7 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mcp-loopy-runner"
+name = "mcp-loopy"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-mcp-loopy-runner = "app.main:run"
+mcp-loopy = "app.main:run"
 
 [tool.setuptools]
 include-package-data = true

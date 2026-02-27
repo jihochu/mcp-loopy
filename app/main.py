@@ -18,7 +18,7 @@ async def app_lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="MCP Loopy Runner tool",
+    title="MCP Loopy tool",
     description="HTTP-based MCP Tool for asynchronous pipeline execution.",
     version="0.1.0",
     lifespan=app_lifespan,
