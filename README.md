@@ -56,13 +56,23 @@ mcp-loopy-runner/
    ```
 
 ### Adding New Pipelines
-Place any JSON file describing the pipeline specs in the `pipeline_specs/` directory. They will automatically be parsed, validated, and exported as tools in the MCP server.
+Place any JSON file describing the pipeline specs in `app/pipeline_specs/` (packaged runtime). They will automatically be parsed, validated, and exported as tools in the MCP server.
 
 ### Running the Server
 
 Start the application using `uvicorn`:
 ```bash
 uv run uvicorn app.main:app --reload --port 8000
+```
+
+If installed as a package, you can run the server directly via the console script:
+```bash
+mcp-loopy-runner
+```
+
+You can override bind settings for the console script:
+```bash
+LOOPY_HOST=0.0.0.0 LOOPY_PORT=8010 mcp-loopy-runner
 ```
 - **REST API Docs (Swagger UI)**: `http://127.0.0.1:8000/docs`
 - **MCP Streamable HTTP Endpoint**: `http://127.0.0.1:8000/mcp`

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+from importlib import resources
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -24,18 +25,20 @@ class PipelineRegistry:
         self._load_pipelines()
 
     def _load_pipelines(self):
-        specs_dir = Path(__file__).parent.parent / "pipeline_specs"
-        if not specs_dir.exists() or not specs_dir.is_dir():
-            return
-
-        for filepath in specs_dir.glob("*.json"):
-            try:
-                with open(filepath, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    pipeline = Pipeline.model_validate(data)
-                    self.pipelines[pipeline.pipeline_id] = pipeline
-            except Exception as e:
-                print(f"Error loading pipeline from {filepath}: {e}")
+        try:
+            package_specs = resources.files("app").joinpath("pipeline_specs")
+            if package_specs.is_dir():
+                for resource_file in package_specs.iterdir():
+                    if resource_file.name.endswith(".json"):
+                        try:
+                            with resource_file.open("r", encoding="utf-8") as f:
+                                data = json.load(f)
+                                pipeline = Pipeline.model_validate(data)
+                                self.pipelines[pipeline.pipeline_id] = pipeline
+                        except Exception as e:
+                            print(f"Error loading pipeline from {resource_file}: {e}")
+        except Exception as e:
+            print(f"Error loading packaged pipeline specs: {e}")
 
     def list_pipelines(self) -> List[Pipeline]:
         return list(self.pipelines.values())
