@@ -67,14 +67,14 @@ async def runs_artifacts(run_id: str) -> str:
 # ==========================================
 
 
-@mcp.resource("pipeline://list")
+@mcp.resource("mcp://loopy/pipelines")
 def list_pipelines() -> str:
     """List all available pipelines."""
     pipelines = pipeline_registry.list_pipelines()
     return json.dumps([p.model_dump() for p in pipelines], indent=2)
 
 
-@mcp.resource("run://{run_id}/result")
+@mcp.resource("mcp://loopy/runs/{run_id}/result")
 def get_run_result(run_id: str) -> str:
     """
     Get the result of a specific pipeline run.
@@ -95,7 +95,7 @@ def get_run_result(run_id: str) -> str:
         return "Invalid Run ID format."
 
 
-@mcp.resource("artifact://download/{run_id}")
+@mcp.resource("mcp://loopy/runs/{run_id}/artifact")
 def download_artifact(run_id: str) -> str:
     """
     Simulate downloading artifacts by outputting their metadata and download URLs.
@@ -130,7 +130,7 @@ def analyze_pipeline_result(run_id: str) -> str:
 2. Check for any anomalies or warnings.
 3. Summarize the key findings from this execution.
 
-To do this, use the 'runs.get' and 'runs.artifacts' tools or fetch the 'run://{run_id}/result' resource.
+To do this, use the 'runs.get' and 'runs.artifacts' tools or fetch the 'mcp://loopy/runs/{run_id}/result' resource.
 """
 
 

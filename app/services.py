@@ -23,7 +23,7 @@ class PipelineRegistry:
         self._load_pipelines()
 
     def _load_pipelines(self):
-        specs_dir = Path(__file__).parent.parent / "pipeline_specs"
+        specs_dir = Path(__file__).parent / "pipeline_specs"
         if not specs_dir.exists() or not specs_dir.is_dir():
             return
             
