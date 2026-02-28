@@ -1,7 +1,6 @@
 import asyncio
 import json
 import re
-from importlib import resources
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -18,27 +17,24 @@ from .models import (
     RunStatus,
 )
 
-
 class PipelineRegistry:
     def __init__(self):
         self.pipelines: Dict[str, Pipeline] = {}
         self._load_pipelines()
 
     def _load_pipelines(self):
-        try:
-            package_specs = resources.files("app").joinpath("pipeline_specs")
-            if package_specs.is_dir():
-                for resource_file in package_specs.iterdir():
-                    if resource_file.name.endswith(".json"):
-                        try:
-                            with resource_file.open("r", encoding="utf-8") as f:
-                                data = json.load(f)
-                                pipeline = Pipeline.model_validate(data)
-                                self.pipelines[pipeline.pipeline_id] = pipeline
-                        except Exception as e:
-                            print(f"Error loading pipeline from {resource_file}: {e}")
-        except Exception as e:
-            print(f"Error loading packaged pipeline specs: {e}")
+        specs_dir = Path(__file__).parent.parent / "pipeline_specs"
+        if not specs_dir.exists() or not specs_dir.is_dir():
+            return
+            
+        for filepath in specs_dir.glob("*.json"):
+            try:
+                with open(filepath, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    pipeline = Pipeline.model_validate(data)
+                    self.pipelines[pipeline.pipeline_id] = pipeline
+            except Exception as e:
+                print(f"Error loading pipeline from {filepath}: {e}")
 
     def list_pipelines(self) -> List[Pipeline]:
         return list(self.pipelines.values())
@@ -51,9 +47,7 @@ def validate_params(specs: List[ParameterSpec], params: Dict[str, Any]) -> None:
     # Check for required params
     for spec in specs:
         if spec.required and spec.name not in params:
-            raise HTTPException(
-                status_code=400, detail=f"Missing required parameter: {spec.name}"
-            )
+            raise HTTPException(status_code=400, detail=f"Missing required parameter: {spec.name}")
 
     for key, value in params.items():
         spec = next((s for s in specs if s.name == key), None)
@@ -61,68 +55,35 @@ def validate_params(specs: List[ParameterSpec], params: Dict[str, Any]) -> None:
             raise HTTPException(status_code=400, detail=f"Unknown parameter: {key}")
 
         # Basic exact type checking
-        numeric_value: Optional[float] = None
-        string_value: Optional[str] = None
-
-        if spec.type == "string":
-            if not isinstance(value, str):
-                raise HTTPException(
-                    status_code=400, detail=f"Parameter {key} must be a string"
-                )
-            string_value = value
-        elif spec.type == "int":
-            if not isinstance(value, int):
-                raise HTTPException(
-                    status_code=400, detail=f"Parameter {key} must be an integer"
-                )
-            numeric_value = float(value)
-        elif spec.type == "float":
-            if not isinstance(value, (int, float)):
-                raise HTTPException(
-                    status_code=400, detail=f"Parameter {key} must be a float"
-                )
-            numeric_value = float(value)
-        elif spec.type == "bool":
-            if not isinstance(value, bool):
-                raise HTTPException(
-                    status_code=400, detail=f"Parameter {key} must be a boolean"
-                )
+        if spec.type == "string" and not isinstance(value, str):
+            raise HTTPException(status_code=400, detail=f"Parameter {key} must be a string")
+        if spec.type == "int" and not isinstance(value, int):
+            raise HTTPException(status_code=400, detail=f"Parameter {key} must be an integer")
+        if spec.type == "float" and not isinstance(value, (int, float)):
+            raise HTTPException(status_code=400, detail=f"Parameter {key} must be a float")
+        if spec.type == "bool" and not isinstance(value, bool):
+            raise HTTPException(status_code=400, detail=f"Parameter {key} must be a boolean")
 
         # Check constraints
         if spec.constraints:
-            if (
-                spec.constraints.enum_values
-                and value not in spec.constraints.enum_values
-            ):
+            if spec.constraints.enum_values and value not in spec.constraints.enum_values:
                 raise HTTPException(
                     status_code=400,
                     detail=f"Parameter {key} must be one of {spec.constraints.enum_values}",
                 )
-            if (
-                spec.constraints.min is not None
-                and numeric_value is not None
-                and numeric_value < spec.constraints.min
-            ):
+            if spec.constraints.min is not None and value < spec.constraints.min:
                 raise HTTPException(
-                    status_code=400,
-                    detail=f"Parameter {key} must be >= {spec.constraints.min}",
+                    status_code=400, detail=f"Parameter {key} must be >= {spec.constraints.min}"
                 )
-            if (
-                spec.constraints.max is not None
-                and numeric_value is not None
-                and numeric_value > spec.constraints.max
-            ):
+            if spec.constraints.max is not None and value > spec.constraints.max:
                 raise HTTPException(
-                    status_code=400,
-                    detail=f"Parameter {key} must be <= {spec.constraints.max}",
+                    status_code=400, detail=f"Parameter {key} must be <= {spec.constraints.max}"
                 )
-            if spec.constraints.regex and string_value is not None:
-                if not re.match(spec.constraints.regex, string_value):
+            if spec.constraints.regex and spec.type == "string":
+                if not re.match(spec.constraints.regex, value):
                     raise HTTPException(
-                        status_code=400,
-                        detail=f"Parameter {key} does not match required format",
+                        status_code=400, detail=f"Parameter {key} does not match required format"
                     )
-
 
 class RunManager:
     def __init__(self):
@@ -181,7 +142,6 @@ class RunManager:
             run.error = RunError(code="INTERNAL_ERROR", message=str(e))
             run.updated_at = datetime.now(timezone.utc)
 
-
 class ArtifactService:
     def __init__(self, run_manager: RunManager):
         self.run_manager = run_manager
@@ -193,7 +153,6 @@ class ArtifactService:
         if run.status != RunStatus.SUCCEEDED or not run.result:
             return []
         return run.result.artifacts
-
 
 # Instantiate singletons
 pipeline_registry = PipelineRegistry()

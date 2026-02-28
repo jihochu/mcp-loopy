@@ -23,7 +23,7 @@ async def runs_create(pipeline_id: str, params: Dict[str, Any]) -> str:
     try:
         run = run_manager.create_run(pipeline_id, params)
         asyncio.create_task(run_manager.execute_run_async(run.run_id))
-        return f"Successfully created run {run.run_id} for pipeline {pipeline_id}."
+        return run.model_dump_json(indent=2)
     except Exception as e:
         return f"Error creating run: {e}"
 
