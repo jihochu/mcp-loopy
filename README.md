@@ -88,6 +88,37 @@ npx @modelcontextprotocol/inspector http http://127.0.0.1:8000/mcp
 ```
 This will launch a web interface where you can dynamically discover tools and invoke them over the MCP protocol.
 
+## MCP Response Format
+
+All MCP tools/resources return a JSON envelope.
+
+Success:
+```json
+{
+  "ok": true,
+  "data": {}
+}
+```
+
+Error:
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "INVALID_RUN_ID",
+    "message": "Invalid Run ID format.",
+    "status_code": 400
+  }
+}
+```
+
+Common error codes:
+- `INVALID_RUN_ID`
+- `HTTP_ERROR`
+- `RUN_NOT_READY`
+- `RESULT_NOT_FOUND`
+- `INTERNAL_ERROR`
+
 ## REST API Quick Reference
 
 - `GET /v1/pipelines`: List all available pipelines.

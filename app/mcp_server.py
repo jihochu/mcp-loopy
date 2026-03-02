@@ -3,12 +3,37 @@ import json
 from uuid import UUID
 from typing import Dict, Any
 
+from fastapi import HTTPException
 from mcp.server.fastmcp import FastMCP
 
-from .services import pipeline_registry, run_manager, artifact_service
+from .services import (
+    artifact_service,
+    create_run,
+    get_run,
+    pipeline_registry,
+    run_manager,
+)
 
 mcp = FastMCP("mcp-loopy")
 mcp.settings.streamable_http_path = "/mcp"
+
+
+def _json_ok(data: Any) -> str:
+    return json.dumps({"ok": True, "data": data}, indent=2)
+
+
+def _json_error(code: str, message: str, status_code: int | None = None) -> str:
+    payload: Dict[str, Any] = {
+        "ok": False,
+        "error": {
+            "code": code,
+            "message": message,
+        },
+    }
+    if status_code is not None:
+        payload["error"]["status_code"] = status_code
+    return json.dumps(payload, indent=2)
+
 
 # ==========================================
 # Tools
@@ -21,11 +46,13 @@ async def runs_create(pipeline_id: str, params: Dict[str, Any]) -> str:
     Create a new pipeline execution run.
     """
     try:
-        run = run_manager.create_run(pipeline_id, params)
+        run = create_run(pipeline_id, params)
         asyncio.create_task(run_manager.execute_run_async(run.run_id))
-        return run.model_dump_json(indent=2)
+        return _json_ok(run.model_dump(mode="json"))
+    except HTTPException as e:
+        return _json_error("HTTP_ERROR", str(e.detail), status_code=e.status_code)
     except Exception as e:
-        return f"Error creating run: {e}"
+        return _json_error("INTERNAL_ERROR", str(e))
 
 
 @mcp.tool(name="runs.get")
@@ -35,14 +62,14 @@ async def runs_get(run_id: str) -> str:
     """
     try:
         uid = UUID(run_id)
-        run = run_manager.get_run(uid)
-        if not run:
-            return f"Run {run_id} not found."
-        return run.model_dump_json(indent=2)
+        run = get_run(uid)
+        return _json_ok(run.model_dump(mode="json"))
     except ValueError:
-        return "Invalid Run ID format."
+        return _json_error("INVALID_RUN_ID", "Invalid Run ID format.", status_code=400)
+    except HTTPException as e:
+        return _json_error("HTTP_ERROR", str(e.detail), status_code=e.status_code)
     except Exception as e:
-        return f"Error retrieving run: {e}"
+        return _json_error("INTERNAL_ERROR", str(e))
 
 
 @mcp.tool(name="runs.artifacts")
@@ -53,13 +80,18 @@ async def runs_artifacts(run_id: str) -> str:
     try:
         uid = UUID(run_id)
         artifacts = artifact_service.list_artifacts(uid)
-        if not artifacts:
-            return f"No artifacts available for run {run_id}. The run might not be completed or simply produced no artifacts."
-        return json.dumps([a.model_dump() for a in artifacts], indent=2)
+        return _json_ok(
+            {
+                "run_id": run_id,
+                "artifacts": [a.model_dump(mode="json") for a in artifacts],
+            }
+        )
     except ValueError:
-        return "Invalid Run ID format."
+        return _json_error("INVALID_RUN_ID", "Invalid Run ID format.", status_code=400)
+    except HTTPException as e:
+        return _json_error("HTTP_ERROR", str(e.detail), status_code=e.status_code)
     except Exception as e:
-        return f"Error retrieving artifacts: {e}"
+        return _json_error("INTERNAL_ERROR", str(e))
 
 
 # ==========================================
@@ -71,7 +103,7 @@ async def runs_artifacts(run_id: str) -> str:
 def list_pipelines() -> str:
     """List all available pipelines."""
     pipelines = pipeline_registry.list_pipelines()
-    return json.dumps([p.model_dump() for p in pipelines], indent=2)
+    return _json_ok([p.model_dump(mode="json") for p in pipelines])
 
 
 @mcp.resource("mcp://loopy/runs/{run_id}/result")
@@ -81,18 +113,26 @@ def get_run_result(run_id: str) -> str:
     """
     try:
         uid = UUID(run_id)
-        run = run_manager.get_run(uid)
-        if not run:
-            return f"Error: Run {run_id} not found."
+        run = get_run(uid)
         if run.status != "SUCCEEDED":
-            return f"Run {run_id} is currently {run.status}. Result not available yet."
+            return _json_error(
+                "RUN_NOT_READY",
+                f"Run {run_id} is currently {run.status}. Result not available yet.",
+                status_code=409,
+            )
 
         if not run.result:
-            return "Run succeeded but no result data found."
+            return _json_error(
+                "RESULT_NOT_FOUND",
+                "Run succeeded but no result data found.",
+                status_code=404,
+            )
 
-        return run.result.model_dump_json(indent=2)
+        return _json_ok(run.result.model_dump(mode="json"))
     except ValueError:
-        return "Invalid Run ID format."
+        return _json_error("INVALID_RUN_ID", "Invalid Run ID format.", status_code=400)
+    except HTTPException as e:
+        return _json_error("HTTP_ERROR", str(e.detail), status_code=e.status_code)
 
 
 @mcp.resource("mcp://loopy/runs/{run_id}/artifact")
@@ -103,16 +143,15 @@ def download_artifact(run_id: str) -> str:
     try:
         uid = UUID(run_id)
         artifacts = artifact_service.list_artifacts(uid)
-        if not artifacts:
-            return f"No artifacts available to download for run {run_id}."
-
         download_info = [
             f"Artifact: {a.name}\nType: {a.type}\nSize: {a.size_bytes} bytes\nURL: {a.download_url}"
             for a in artifacts
         ]
-        return "\n\n".join(download_info)
+        return _json_ok({"run_id": run_id, "downloads": download_info})
     except ValueError:
-        return "Invalid Run ID format."
+        return _json_error("INVALID_RUN_ID", "Invalid Run ID format.", status_code=400)
+    except HTTPException as e:
+        return _json_error("HTTP_ERROR", str(e.detail), status_code=e.status_code)
 
 
 # ==========================================
